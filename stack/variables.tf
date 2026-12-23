@@ -41,12 +41,29 @@ variable "tags" {
 }
 
 variable "cost_center" {
-  description = "Cost center for billing allocation"
+  description = <<-EOT
+    Cost center for billing allocation. REQUIRED — deliberately has no default.
+
+    Set it to the bare product slug (e.g. "petlook", "koe", "media"), matching the
+    stack's project name. Shared multi-tenant infrastructure may instead use a shared
+    centre such as "platform" — but only with a comment in main.tf saying why, because
+    a shared value cannot be distinguished from an accidental one by reading the value.
+
+    Never a team name. "engineering" was this variable's default until 2026-12-23 and
+    was consumed live (CostCenter = var.cost_center in main.tf), so every stack
+    scaffolded from this template that did not override it shipped tagging its spend to
+    a team rather than to anything billable. ffreis-flemming-infra still carries that
+    block verbatim. A team name defeats per-product cost visibility, which is the only
+    reason this tag exists.
+  EOT
   type        = string
-  default     = "engineering"
   validation {
     condition     = length(var.cost_center) > 0 && length(var.cost_center) <= 32
     error_message = "Cost center must be 1-32 characters."
+  }
+  validation {
+    condition     = !contains(["engineering", "shared", "none", "default", "infra", "devops"], lower(var.cost_center))
+    error_message = "cost_center must name something billable, not a team or a placeholder. Use the product slug, or a shared centre with a documented reason."
   }
 }
 
