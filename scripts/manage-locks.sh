@@ -28,7 +28,7 @@ case "$OPERATION" in
     ;;
   cleanup)
     echo "⚠ WARNING: This will remove locks older than specified age"
-    read -p "Days old (default 1): " -r DAYS
+    read -e -p "Days old (default 1): " -r DAYS
     DAYS="${DAYS:-1}"
     CUTOFF=$(date -d "$DAYS days ago" +%s)
     
