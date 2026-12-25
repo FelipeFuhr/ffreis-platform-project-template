@@ -574,8 +574,14 @@ resource "aws_cloudwatch_metric_alarm" "high_log_volume" {
 resource "aws_xray_sampling_rule" "default" {
   count = var.enable_xray_tracing ? 1 : 0
 
-  rule_name      = "${var.project_name}-${var.environment}-default"
-  priority       = 10000
+  rule_name = "${var.project_name}-${var.environment}-default"
+  # scan-fix(xray:priority-out-of-range): was 10000. terraform validate:
+  #   expected priority to be in the range (1 - 9999), got 10000
+  # X-Ray evaluates sampling rules lowest-priority-number first, so a
+  # catch-all default wants the HIGHEST legal number, which is 9999 — not
+  # one past it. Never caught because validate pointed at a directory that
+  # does not exist in this repo.
+  priority       = 9999
   version        = 1
   reservoir_size = 1
   fixed_rate     = 0.01

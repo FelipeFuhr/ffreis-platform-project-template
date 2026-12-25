@@ -56,6 +56,23 @@ resource "aws_budgets_budget" "monthly" {
   time_period_start = "2024-01-01_00:00"
   time_period_end   = "2087-12-31_23:59"
 
+  # One notification per threshold. These belong on the budget itself, not in a
+  # separate resource: aws_budgets_budget_action is for budgets that *act* when a
+  # threshold trips (apply an IAM policy, stop an instance), and it requires an
+  # execution role carrying the policy to apply. This template only wants to be
+  # told about spend, so a notification is both the correct resource and the one
+  # that does not need a privileged role.
+  dynamic "notification" {
+    for_each = var.budget_alert_thresholds
+    content {
+      comparison_operator       = "GREATER_THAN"
+      notification_type         = "FORECASTED"
+      threshold                 = notification.value
+      threshold_type            = "PERCENTAGE"
+      subscriber_sns_topic_arns = [aws_sns_topic.budget_alerts[0].arn]
+    }
+  }
+
   tags = merge(
     local.common_tags,
     {
@@ -64,66 +81,6 @@ resource "aws_budgets_budget" "monthly" {
   )
 
   depends_on = [aws_sns_topic_policy.budget_alerts]
-}
-
-# Budget notifications for each threshold
-resource "aws_budgets_budget_action" "threshold_alerts" {
-  for_each = var.enable_budgets && var.monthly_budget_limit > 0 ? var.budget_alert_thresholds : toset([])
-
-  budget_name = try(aws_budgets_budget.monthly[0].name, "")
-
-  action_id              = "${var.project_name}-alert-${each.value}"
-  action_type            = "APPLY_IAM_POLICY"
-  approval_model         = "AUTOMATIC"
-  execution_role_arn     = try(aws_iam_role.budget_action[0].arn, "")
-  notification_type      = "FORECASTED"
-  threshold_type         = "PERCENTAGE"
-  threshold_value        = each.value
-  action_threshold_value = each.value
-  action_threshold_type  = "PERCENTAGE"
-
-  notification_with_subscribers {
-    account_id = data.aws_caller_identity.current.account_id
-    type       = "FORECASTED"
-    addresses  = [aws_sns_topic.budget_alerts[0].arn]
-  }
-
-  lifecycle {
-    ignore_changes = [budget_arn]
-  }
-
-  depends_on = [
-    aws_budgets_budget.monthly,
-    aws_iam_role.budget_action
-  ]
-}
-
-data "aws_iam_policy_document" "budget_action_assume" {
-  statement {
-    effect  = "Allow"
-    actions = ["sts:AssumeRole"]
-
-    principals {
-      type        = "Service"
-      identifiers = ["budgets.amazonaws.com"]
-    }
-  }
-}
-
-# IAM role for budget actions
-resource "aws_iam_role" "budget_action" {
-  count = var.enable_budgets && var.monthly_budget_limit > 0 ? 1 : 0
-
-  name = "${var.project_name}-${var.environment}-budget-action"
-
-  assume_role_policy = data.aws_iam_policy_document.budget_action_assume.json
-
-  tags = merge(
-    local.common_tags,
-    {
-      Name = "${var.project_name}-budget-action-role"
-    }
-  )
 }
 
 # Data source for current AWS account

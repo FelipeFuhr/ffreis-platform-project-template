@@ -17,7 +17,12 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
-      - "infra/**"
+      # scan-fix(paths:no-infra-dir): was "infra/**", which matches nothing
+      # here — this repo keeps Terraform in stack/ with modules in modules/.
+      # A path filter that never matches means the workflow never fires on a
+      # Terraform change, which is why these jobs had never actually run.
+      - "stack/**"
+      - "modules/**"
       - "envs/**"
       - ".tflint.hcl"
       - ".github/workflows/lint-security.yml"
@@ -55,7 +60,7 @@ jobs:
       contents: read
     uses: FelipeFuhr/ffreis-workflows-terraform/.github/workflows/tf-validate.yml@5606584d4d99f3f0886517c4e637aa0b19308898 # v1.1.3
     with:
-      chdir: "infra/stack"
+      chdir: "stack"
 
   # ── 4. Lint ─────────────────────────────────────────────────────────────────
   lint:
@@ -64,7 +69,12 @@ jobs:
       contents: read
     uses: FelipeFuhr/ffreis-workflows-terraform/.github/workflows/tf-lint.yml@5606584d4d99f3f0886517c4e637aa0b19308898 # v1.1.3
     with:
-      lint-path: "infra/"
+      # scan-fix(paths:no-infra-dir): "infra/" does not exist in this repo —
+      # the Terraform root is stack/. tflint failed with "An error occurred
+      # trying to start process '/usr/bin/bash' with working directory
+      # .../infra/. No such file or directory". "." matches the identical
+      # job in devops-terraform.yml, which is green.
+      lint-path: "."
 
   # ── 5. Security (Trivy) ──────────────────────────────────────────────────────
   security:
@@ -77,7 +87,10 @@ jobs:
       security-events: write
     uses: FelipeFuhr/ffreis-workflows-terraform/.github/workflows/tf-security.yml@5606584d4d99f3f0886517c4e637aa0b19308898 # v1.1.3
     with:
-      scan-ref: "infra/"
+      # scan-fix(paths:no-infra-dir): see lint above. Trivy failed with
+      # "walk dir error: unknown error with infra: lstat infra: no such file
+      # or directory".
+      scan-ref: "."
 
   # ── 6. Security (tfsec) ──────────────────────────────────────────────────────
   tfsec:
@@ -99,6 +112,9 @@ jobs:
       - name: tfsec
         uses: aquasecurity/tfsec-action@b466648d6e39e7c75324f25d83891162a721f2d6 # v1.0.4
         with:
-          working_directory: "infra/"
+          # scan-fix(paths:no-infra-dir): see lint above. tfsec failed with
+          # "failed to access provided path: stat /github/workspace/infra:
+          # no such file or directory".
+          working_directory: "."
           additional_args: "--minimum-severity HIGH"
           github_token: ${{ github.token }}

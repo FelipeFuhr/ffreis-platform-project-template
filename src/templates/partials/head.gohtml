@@ -3,5 +3,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ dig .SiteData "site" "title" }}</title>
   <meta name="description" content="{{ dig .SiteData "site" "description" }}">
+  {{/* Canonical built from site.domain + PageName: the contract requires
+       site.domain and the compiler rejects a required path no template
+       consumes. ffreis-website-compiler reads pages.<name>.canonical_url on
+       richer sites; this template has no per-page contract path, so the
+       index maps to "/" and every other page to "/<PageName>". */}}
+  <link rel="canonical" href="https://{{ dig .SiteData "site" "domain" }}{{ if eq .PageName "index" }}/{{ else }}/{{ .PageName }}{{ end }}">
   {{ template "partials/styles" . }}
 {{ end }}

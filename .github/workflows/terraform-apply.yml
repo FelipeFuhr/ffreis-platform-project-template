@@ -4,7 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - "infra/**"
+      # scan-fix(paths:no-infra-dir): was "infra/**", which matches nothing
+      # here — this repo keeps Terraform in stack/ with modules in modules/.
+      # A path filter that never matches means the workflow never fires on a
+      # Terraform change, which is why these jobs had never actually run.
+      - "stack/**"
+      - "modules/**"
       - "envs/**"
       - ".github/workflows/terraform-apply.yml"
 
@@ -37,14 +42,33 @@ jobs:
       - name: Detect changed environments
         id: changes
         run: |
+          # Diff ONCE into a variable, then match with `<<<`. The three
+          # `git diff | grep -q` pipelines this replaces each drew
+          # actionlint/shellcheck SC2337: under the runner's default
+          # `bash -e -o pipefail`, `grep -q` exits the moment it matches, which
+          # can SIGPIPE `git diff` and leave the pipeline's status decided by a
+          # race rather than by the match.
+          #
+          # The last pipeline was also an outright bug: `grep -q ... && { ... }`
+          # as the FINAL command of the script means a push that touched no
+          # infra/stack/ path left the step exiting 1, failing detect-changes
+          # and with it every apply below it. Explicit if/else has no such edge,
+          # and does not rely on `a && b || c` behaving as an if/else either.
           diff_range="${{ github.event.before }}..${{ github.sha }}"
-          git diff --name-only "$diff_range" | grep -q "^envs/prod/" && echo "prod=true" >> "$GITHUB_OUTPUT" || echo "prod=false" >> "$GITHUB_OUTPUT"
-          git diff --name-only "$diff_range" | grep -q "^envs/staging/" && echo "staging=true" >> "$GITHUB_OUTPUT" || echo "staging=false" >> "$GITHUB_OUTPUT"
-          # Also deploy if shared infra changed
-          git diff --name-only "$diff_range" | grep -q "^infra/stack/" && {
-            echo "prod=true" >> "$GITHUB_OUTPUT"
-            echo "staging=true" >> "$GITHUB_OUTPUT"
-          }
+          changed="$(git diff --name-only "$diff_range")"
+
+          prod=false
+          staging=false
+          if grep -q "^envs/prod/" <<< "$changed"; then prod=true; fi
+          if grep -q "^envs/staging/" <<< "$changed"; then staging=true; fi
+          # Shared infra touches both environments.
+          if grep -q "^infra/stack/" <<< "$changed"; then
+            prod=true
+            staging=true
+          fi
+
+          echo "prod=$prod" >> "$GITHUB_OUTPUT"
+          echo "staging=$staging" >> "$GITHUB_OUTPUT"
 
   apply-staging:
     needs: detect-changes
@@ -56,7 +80,7 @@ jobs:
     uses: FelipeFuhr/ffreis-workflows-terraform/.github/workflows/tf-apply.yml@5606584d4d99f3f0886517c4e637aa0b19308898 # v1.1.3
     with:
       environment: "staging"
-      chdir: "infra/stack"
+      chdir: "stack"
     secrets: inherit
 
   apply-prod:
@@ -69,5 +93,5 @@ jobs:
     uses: FelipeFuhr/ffreis-workflows-terraform/.github/workflows/tf-apply.yml@5606584d4d99f3f0886517c4e637aa0b19308898 # v1.1.3
     with:
       environment: "prod"
-      chdir: "infra/stack"
+      chdir: "stack"
     secrets: inherit

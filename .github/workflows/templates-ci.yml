@@ -52,13 +52,24 @@ jobs:
         with:
           repository: ${{ vars.WEBSITE_COMPILER_REPO }}
           path: website-compiler
-          token: ${{ secrets.FLEET_READ_TOKEN || github.token }}
+          # No token: the fleet compiler (ffreis-org/ffreis-website-compiler)
+          # is public, so checkout's default github.token reads it fine. This
+          # used to be `secrets.FLEET_READ_TOKEN || github.token`, which broke
+          # the job outright -- the ffreis-org enterprise rejects a
+          # fine-grained PAT whose lifetime exceeds 366 days, and the `||`
+          # preferred that PAT whenever the secret existed. A consumer whose
+          # WEBSITE_COMPILER_REPO is private needs to add a `token:` here.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
       - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6
         with:
-          go-version: '1.24'
+          # 1.26.11: lefthook v2.1.4 (installed below) requires go >= 1.26, and
+          # setup-go pins GOTOOLCHAIN=local, so a lower go-version cannot
+          # auto-upgrade -- `go install` failed outright at 1.24. 1.26.11 also
+          # matches the `toolchain` directive in the website compiler's go.mod
+          # and is the version 25 other fleet workflows already pin.
+          go-version: "1.26.11"
           cache: true
       - name: Install lefthook
         run: |

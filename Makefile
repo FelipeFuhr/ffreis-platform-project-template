@@ -96,7 +96,10 @@ template-compile-check: ## Build and verify that template pages match compiled p
 		go -C "$$MOD" run ./cmd/build-static -website-root "$$SITE_ROOT" -out "$(OUT_CHECK)"; \
 	fi; \
 	find src/templates/pages -type f -name '*.gohtml' -printf '%f\n' | sed 's/\.gohtml$$//' | sort > /tmp/template-pages.txt; \
-	find "$(OUT_CHECK)" -maxdepth 1 -type f -name '*.html' -printf '%f\n' | sed 's/\.html$$//' | sort > /tmp/compiled-pages.txt; \
+	{ \
+		find "$(OUT_CHECK)" -maxdepth 1 -type f -name '*.html' -printf '%f\n' | sed 's/\.html$$//'; \
+		find "$(OUT_CHECK)" -mindepth 2 -maxdepth 2 -type f -name 'index.html' -printf '%h\n' | sed 's#.*/##'; \
+	} | sort -u > /tmp/compiled-pages.txt; \
 	diff -u /tmp/template-pages.txt /tmp/compiled-pages.txt
 
 check: ## Run all website quality checks
