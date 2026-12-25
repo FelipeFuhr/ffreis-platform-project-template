@@ -40,7 +40,13 @@ jobs:
         with:
           repository: ${{ vars.WEBSITE_COMPILER_REPO }}
           path: website-compiler
-          token: ${{ secrets.FLEET_READ_TOKEN || github.token }}
+          # No token: the fleet compiler (ffreis-org/ffreis-website-compiler)
+          # is public, so checkout's default github.token reads it fine. This
+          # used to be `secrets.FLEET_READ_TOKEN || github.token`, which broke
+          # the job outright -- the ffreis-org enterprise rejects a
+          # fine-grained PAT whose lifetime exceeds 366 days, and the `||`
+          # preferred that PAT whenever the secret existed. A consumer whose
+          # WEBSITE_COMPILER_REPO is private needs to add a `token:` here.
       - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
         with:
           go-version: '1.24'
