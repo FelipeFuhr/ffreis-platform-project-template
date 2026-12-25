@@ -63,7 +63,15 @@ output "kms_log_key_arn" {
 
 output "budget_sns_topic_arn" {
   description = "SNS topic for budget alerts"
-  value       = try(aws_sns_topic.budget_alerts.arn, null)
+  # scan-fix(outputs:missing-instance-key): was
+  # `aws_sns_topic.budget_alerts.arn`. The resource is `count`-gated on
+  # var.enable_budgets, so it must be indexed — budgets.tf already writes
+  # `aws_sns_topic.budget_alerts[0].arn` everywhere. try() does not rescue
+  # this: a missing instance key is a static error, not a runtime one, so
+  # the whole stack failed to validate rather than this output returning
+  # null. one() returns null when the count is 0, which is what the try()
+  # was reaching for.
+  value = one(aws_sns_topic.budget_alerts[*].arn)
 }
 
 output "budget_monthly_limit" {

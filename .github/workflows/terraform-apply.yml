@@ -4,7 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - "infra/**"
+      # scan-fix(paths:no-infra-dir): was "infra/**", which matches nothing
+      # here — this repo keeps Terraform in stack/ with modules in modules/.
+      # A path filter that never matches means the workflow never fires on a
+      # Terraform change, which is why these jobs had never actually run.
+      - "stack/**"
+      - "modules/**"
       - "envs/**"
       - ".github/workflows/terraform-apply.yml"
 
