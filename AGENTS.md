@@ -16,6 +16,41 @@ Fleet-wide policy (schedule, automerge, limits) is controlled in `platform/ffrei
 - **`src/data/site.contract.yaml` is the schema source of truth** for this template.
   Content repos validate against it. Do not remove or rename it.
 
+- **The compiler executes a template literally named `layout`.**
+  `ffreis-website-compiler` does
+  `template.New("layout").Funcs(...).ParseFiles(layout/base.gohtml, partials/*.gohtml, <page>.gohtml)`
+  (internal/sitegen/sitegen.go), so `src/templates/layout/base.gohtml` MUST wrap
+  its markup in `{{ define "layout" }}…{{ end }}`. A bare HTML file there makes
+  `"layout"` a name with no parse tree and every build dies with
+  `html/template: "layout" is an incomplete template`. Pages must NOT invoke the
+  layout themselves -- `ParseFiles` keys templates by base filename, so
+  `{{ template "layout/base.gohtml" . }}` names nothing at all.
+
+- **Assets are referenced relative to the assets dir, not the site root.**
+  Write `href="css/common.css"` / `src="js/site.js"`, never
+  `/assets/css/common.css`. The asset-usage validator keys files as
+  `css/common.css` while an HTML ref normalises to `assets/css/common.css`, so
+  an `/assets/`-prefixed path reports the file as BOTH "missing local asset
+  reference" and "unused local css asset" at once.
+
+- **Every `required:` path in `site.contract.yaml` must be consumed by a
+  template.** The compiler fails with `required contract path not used by
+  templates: <path>`. `site.domain` is consumed by the canonical link in
+  `partials/head.gohtml`; delete that and site-data validation breaks.
+
+- **`sitemap.yaml` has its own hand-rolled parser**
+  (internal/sitemap/sitemap.go), not generic YAML. Top-level keys are exactly
+  `base_url`, `default_lastmod`, `urls`; per-url keys exactly `path`,
+  `lastmod`, `lastmod_from`, `changefreq`, `priority`. Anything else is
+  `unsupported key`. The 404/500 pages are deliberately absent -- listing an
+  error page in a sitemap asks search engines to index it, and nothing
+  cross-validates sitemap entries against rendered pages.
+
+- **Non-index pages compile to `<page>/index.html`, not `<page>.html`.**
+  `make template-compile-check` therefore counts both depth-1 `*.html` and
+  depth-2 `*/index.html`; a `-maxdepth 1` scan alone sees only `index` and
+  diffs against all three page templates.
+
 - **OIDC for credentials** — no static AWS keys in secrets. Temporary credentials
   only.
 

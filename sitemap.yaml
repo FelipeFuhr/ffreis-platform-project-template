@@ -1,7 +1,15 @@
-pages:
-  - path: /
-    template: index
-  - path: /404.html
-    template: 404
-  - path: /500.html
-    template: 500
+# Sitemap config consumed by ffreis-website-compiler (internal/sitemap).
+# Supported top-level keys: base_url, default_lastmod, urls.
+# Supported per-url keys:   path, lastmod, lastmod_from, changefreq, priority.
+#
+# base_url is kept in step with site.domain in src/data/site.yaml.
+base_url: "https://example.com"
+
+# Only genuinely indexable pages belong here. The 404 and 500 templates are
+# rendered by the build but deliberately omitted: listing an error page in a
+# sitemap asks search engines to index it.
+urls:
+  - path: "/"
+    lastmod_from: "src/templates/pages/index.gohtml"
+    changefreq: "weekly"
+    priority: "1.0"

@@ -75,3 +75,8 @@ override.tf.json
 # Ignore CLI configuration files
 .terraformrc
 terraform.rc
+
+# lefthook-bootstrap downloads the binary here (see scripts/bootstrap_lefthook.sh,
+# already ignored). Without this the repo trips its own hygiene-binary-files
+# pre-commit check instead of ignoring an artifact it created.
+.bin/
