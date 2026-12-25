@@ -64,7 +64,12 @@ jobs:
           node-version: '20'
       - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6
         with:
-          go-version: '1.24'
+          # 1.26.11: lefthook v2.1.4 (installed below) requires go >= 1.26, and
+          # setup-go pins GOTOOLCHAIN=local, so a lower go-version cannot
+          # auto-upgrade -- `go install` failed outright at 1.24. 1.26.11 also
+          # matches the `toolchain` directive in the website compiler's go.mod
+          # and is the version 25 other fleet workflows already pin.
+          go-version: "1.26.11"
           cache: true
       - name: Install lefthook
         run: |

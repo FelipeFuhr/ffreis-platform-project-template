@@ -49,7 +49,11 @@ jobs:
           # WEBSITE_COMPILER_REPO is private needs to add a `token:` here.
       - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
         with:
-          go-version: '1.24'
+          # 1.26.11: this job builds the website compiler, whose go.mod declares
+          # `go 1.25.8` / `toolchain go1.26.11`. setup-go pins GOTOOLCHAIN=local,
+          # so the old '1.24' pin could not have built it -- the same defect that
+          # broke templates-ci.yml, just not exercised on pull_request.
+          go-version: "1.26.11"
           cache: true
       - name: Build static site
         run: |
