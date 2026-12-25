@@ -55,7 +55,7 @@ jobs:
       contents: read
     uses: FelipeFuhr/ffreis-workflows-terraform/.github/workflows/tf-validate.yml@5606584d4d99f3f0886517c4e637aa0b19308898 # v1.1.3
     with:
-      chdir: "infra/stack"
+      chdir: "stack"
 
   # ── 4. Lint ─────────────────────────────────────────────────────────────────
   lint:
